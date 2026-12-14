@@ -25,11 +25,15 @@ window.BAJO_CONFIG = {
   // Supabase (gratis). Si lo dejas vacío, la página corre en MODO DEMO:
   // los regalos se guardan solo en el navegador de quien la abre.
   // Pasos en README.md → "Conectar Supabase" (usa schema.sql).
-  supabaseUrl: "",
-  supabaseAnonKey: "",
+  // Esta copia usa la base de datos del autor. Si publicas tu propia versión, pon aquí la TUYA.
+  supabaseUrl: "https://ksvtecuiwdcpgpmldiwn.supabase.co",
+  supabaseAnonKey: "sb_publishable_G6po2nlrQ6bvLgvNpthBJg_VQUyTK5D",
 
   // URL pública del sitio (para los links que se comparten). Vacío = la URL actual.
-  siteUrl: "",
+  siteUrl: "https://shadow10-06.github.io/capsula-de-ano-nuevo/",
+
+  // Versión en línea con base de datos (se muestra en el modo demo).
+  liveUrl: "https://shadow10-06.github.io/capsula-de-ano-nuevo/",
 
   // Donativos: deja vacío el que no uses.
   donate: {
@@ -1309,7 +1313,7 @@ function showShare() {
       <div class="lab" style="margin-top:20px">Para tu estado o historia</div>
       <p class="mute" style="margin:0 0 10px">Genero una imagen vertical con tu ${esc(T.thing)}. En Instagram agrega el sticker de “Enlace” con tu link; en WhatsApp pega el link en el texto.</p>
       <button class="btn ghost" style="width:100%" data-act="storyImg">${I.img} Crear imagen para historia</button>
-      ${DEMO ? `<p class="warn">Modo demo: el link solo funciona en este navegador. Para que tus amigos dejen ${esc(T.gifts)} de verdad, publica la versión con base de datos (ver README).</p>` : ''}`,
+      ${DEMO ? `<p class="warn">Modo demo: el link solo funciona en este navegador. Para que tus amigos dejen ${esc(T.gifts)} de verdad, crea tu ${esc(T.thing)} en la versión en línea${CFG.liveUrl ? `: <a href="${esc(CFG.liveUrl)}" target="_blank" rel="noopener" style="color:inherit">${esc(CFG.liveUrl.replace(/^https:\/\//, ''))}</a>` : ' (ver README)'}.</p>` : ''}`,
     close: showOwner
   });
 }
@@ -1635,7 +1639,7 @@ if (CFG.repo) $('#landRepo').href = CFG.repo; else $('#landRepo').remove();
 $('#brand').onclick = (e) => { e.preventDefault(); goLanding(); };
 $('#helpBtn').onclick = () => { const v = S.view; showHelp(() => (S.tree ? (S.code ? showOwner() : showVisitor()) : goLanding())); };
 $('#soundBtn').onclick = () => Sound.toggle(); paintSound();
-$('#demoChip').classList.toggle('on', DEMO); $('#demoChip').onclick = () => toast('Modo demo: todo se guarda solo en este navegador. Conecta Supabase para usarlo con tus amigos (ver README).');
+$('#demoChip').classList.toggle('on', DEMO); $('#demoChip').onclick = () => CFG.liveUrl ? toast('Modo demo: todo se guarda solo en este navegador. Para usarlo con tus amigos abre la versión en línea.', 'Abrir', () => { const a = document.createElement('a'); a.href = CFG.liveUrl; a.target = '_blank'; a.rel = 'noopener'; a.click(); }, 9000) : toast('Modo demo: todo se guarda solo en este navegador. Conecta Supabase para usarlo con tus amigos (ver README).');
 $('#card').addEventListener('click', (e) => { if (e.target.id === 'card') closeCard(); });
 $('#imgModal').addEventListener('click', (e) => { if (e.target.id === 'imgModal') $('#imgModal').classList.remove('on'); });
 addEventListener('hashchange', () => { const id = getRouteId(); if (id && id !== S.tree?.id) loadTree(id); });
