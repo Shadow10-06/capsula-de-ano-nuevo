@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, interactive-widget=resizes-content">
 <title>Cápsula de Año Nuevo</title>
 <meta name="claude:search" content="Cápsula del tiempo de Año Nuevo en 3D con un gran reloj, globos y fuegos artificiales. Tus amigos dejan deseos con mensajes secretos que se abren a medianoche del 1 de enero. Personalizas la escena y compartes tu link.">
 <meta name="description" content="Crea tu cápsula de Año Nuevo en 3D: tus amigos te dejan deseos con un mensaje que se abre a las 12 del 1 de enero.">
@@ -38,7 +38,7 @@ window.BAJO_CONFIG = {
   // Donativos: deja vacío el que no uses.
   donate: {
     paypal: "https://paypal.me/shadow1205",
-    mercadopago: ""
+    mercadopago: "https://link.mercadopago.com.mx/nexorp"
   },
 
   author: { name: "Shadow · Nexo", url: "https://nexorpbot.com" },
@@ -93,6 +93,7 @@ button{cursor:pointer;border:0;background:none}
 #hero.off{opacity:0;transform:translateY(-12px)}
 #hero h1{font:400 clamp(34px,8.6vw,54px)/1.03 var(--serif);margin:0 auto 10px;max-width:12ch;text-wrap:balance;text-shadow:0 2px 24px rgba(0,0,0,.55)}
 @media (min-width:980px){#hero{left:7vw;right:auto;top:20vh;text-align:left;width:440px;padding:0}#hero h1{margin-left:0;font-size:58px}#hero p{margin-left:0!important}#land{left:7vw;right:auto;bottom:auto;top:calc(20vh + 420px);width:440px;align-items:flex-start;padding:0}#land .small{justify-content:flex-start}}
+@media (max-height:720px) and (max-width:600px){#hero{top:calc(env(safe-area-inset-top) + 60px)}#hero h1{font-size:31px;max-width:13ch}#hero p{font-size:13.5px}}
 #hero p{margin:0 auto;max-width:30ch;color:var(--ink);opacity:.8;font-size:15px;text-shadow:0 1px 14px rgba(0,0,0,.6)}
 #count{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 66px);z-index:5;font-weight:700;font-size:13px;padding:7px 14px;border-radius:99px;background:rgba(0,0,0,.25);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:none;white-space:nowrap;font-variant-numeric:tabular-nums}
 #count.on{display:block}
@@ -330,7 +331,7 @@ const THEMES = {
     brand: 'Bajo la Estrella', thing: 'zapatitos', titleOf: (n) => `Los zapatitos de ${n}`,
     hero: 'Deja tus zapatitos y que tus amigos te traigan Reyes.', heroSub: 'Te dejan regalos con una carta dentro. Los abres el 6 de enero.',
     create: 'Dejar mis zapatitos', createTitle: 'Tus zapatitos', createSub: 'Elige la estrella, tus zapatos y el cielo. Lo puedes cambiar después.',
-    gift: 'regalo', gifts: 'regalos', place: 'junto a los zapatitos', leave: 'Dejar junto a sus zapatitos', leaveOne: 'Traerle un regalo',
+    gift: 'regalo', gifts: 'regalos', place: 'junto a los zapatitos', leave: 'Dejar mi regalo', leaveOne: 'Traerle un regalo',
     openWord: 'el 6 de enero', month: 1, day: 6, celebrate: '¡Llegaron los Reyes!', theirs: (n) => `Un regalo para ${n}`,
     ui: { bg: '#170f2b', bg2: '#2a1a3c', ink: '#f8eedc', accent: '#f2c14e', btn: '#f2c14e', btnInk: '#1e1330', sheet: 'rgba(24,15,40,.8)' },
     sky: ['#070512', '#1c1236', '#4a2a4a'], fog: '#1d1433', ground: '#caa36a', groundFar: '#6b4c36', platform: 'sand', ring: [1.05, 3.4],
@@ -514,7 +515,8 @@ function paintSound() { $('#sndWave').style.display = Sound.on ? '' : 'none'; $(
    ========================================================= */
 const canvas = $('#stage');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
-const DPR = Math.min(window.devicePixelRatio || 1, 2);
+const MOBILE = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 600;
+let DPR = Math.min(window.devicePixelRatio || 1, MOBILE ? 1.6 : 2);
 renderer.setPixelRatio(DPR);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -555,7 +557,7 @@ buildSky(T.sky);
 /* luces */
 const hemi = new THREE.HemisphereLight(0xdfe8ff, new THREE.Color(T.groundFar), 0.42); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff1dc, 1.45); sun.position.set(4.5, 9, 6); sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024); sun.shadow.camera.left = -6; sun.shadow.camera.right = 6; sun.shadow.camera.top = 7; sun.shadow.camera.bottom = -4;
+sun.shadow.mapSize.set(MOBILE ? 768 : 1024, MOBILE ? 768 : 1024); sun.shadow.camera.left = -6; sun.shadow.camera.right = 6; sun.shadow.camera.top = 7; sun.shadow.camera.bottom = -4;
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; sun.shadow.radius = 4; scene.add(sun);
 const rim = new THREE.DirectionalLight(new THREE.Color(T.ui.accent), 0.7); rim.position.set(-6, 4, -6); scene.add(rim);
 
@@ -916,7 +918,7 @@ function applyAmbient(style) {
   }
   const wantSnow = THEME_ID === 'navidad' && style.ambient !== 'estrellas';
   if (wantSnow && !amb.snow) {
-    const N = REDUCED ? 300 : 1400, pos = new Float32Array(N * 3), r = rng('snow'); const vel = new Float32Array(N);
+    const N = REDUCED ? 300 : MOBILE ? 800 : 1400, pos = new Float32Array(N * 3), r = rng('snow'); const vel = new Float32Array(N);
     for (let i = 0; i < N; i++) { pos[i * 3] = (r() - 0.5) * 24; pos[i * 3 + 1] = r() * 12; pos[i * 3 + 2] = (r() - 0.5) * 24; vel[i] = 0.35 + r() * 0.5; }
     const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     amb.snow = new THREE.Points(gg, new THREE.PointsMaterial({ size: 0.075, map: dotTex, transparent: true, opacity: 0.95, depthWrite: false, color: '#ffffff' })); amb.snow.userData.vel = vel; scene.add(amb.snow);
@@ -1137,7 +1139,7 @@ function updateViewTarget() {
   else { const f = clamp(1 - (r + 40) / H, 0.3, 1); viewTarget = { x: 0, y: r * 0.5 + 10, z: clamp(f * 1.08, 0.42, 1) }; }
 }
 function resize() {
-  const W = innerWidth, H = innerHeight; renderer.setSize(W, H, false); composer.setSize(W, H); composer.setPixelRatio(Math.min(DPR, 1.5));
+  const W = innerWidth, H = innerHeight; renderer.setPixelRatio(DPR); renderer.setSize(W, H, false); composer.setPixelRatio(Math.min(DPR, 1.5)); composer.setSize(W, H);
   bloom.resolution.set(W / 2, H / 2); camera.aspect = W / H;
   camera.fov = W / H < 0.7 ? 44 : 34; camera.updateProjectionMatrix(); updateViewTarget();
 }
@@ -1147,8 +1149,22 @@ addEventListener('resize', resize);
    Bucle principal
    ========================================================= */
 const clockT = new THREE.Clock(); let elapsed = 0; let frameN = 0;
+// calidad adaptable: si el teléfono va lento, baja resolución y luego quita el brillo
+const perf = { acc: 0, n: 0, level: 0 };
+function adaptQuality(raw) {
+  if (document.hidden || raw > 0.5) return; perf.acc += raw; perf.n++;
+  if (perf.n < 90) return; const avg = perf.acc / perf.n; perf.acc = 0; perf.n = 0;
+  if (avg > 1 / 40 && perf.level < 3) {
+    perf.level++;
+    if (perf.level === 1) { DPR = Math.max(1, DPR * 0.75); }
+    if (perf.level === 2) { DPR = 1; renderer.shadowMap.enabled = false; scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => (m.needsUpdate = true)); }); }
+    if (perf.level === 3) { bloom.enabled = false; if (amb.snow) amb.snow.geometry.setDrawRange(0, 300); }
+    resize();
+  }
+}
 function frame() {
-  const dt = Math.min(clockT.getDelta(), 0.05); elapsed += dt; frameN++;
+  const raw = clockT.getDelta(); adaptQuality(raw);
+  const dt = Math.min(raw, 0.05); elapsed += dt; frameN++;
   for (let i = tweens.length - 1; i >= 0; i--) { const tw = tweens[i]; tw.t += dt; const k = clamp(tw.t / tw.dur, 0, 1); tw.fn(tw.e(k)); if (k >= 1) { tweens.splice(i, 1); tw.res(); } }
   const zt = S.focusGift ? 1 : viewTarget.z;
   viewOff.x = lerp(viewOff.x, viewTarget.x, 0.12); viewOff.y = lerp(viewOff.y, S.focusGift ? 0 : viewTarget.y, 0.12); viewOff.z = lerp(viewOff.z, zt, 0.12);
@@ -1212,6 +1228,17 @@ function openSheet({ title, sub = '', body = '', foot = '', close = null }) {
 }
 function closeSheet() { sheet.el.classList.add('hidden'); requestAnimationFrame(updateViewTarget); }
 sheet.x.onclick = () => onClose && onClose();
+// teclado del teléfono: la hoja sube por encima del teclado y el campo queda a la vista
+if (window.visualViewport) {
+  const vv = window.visualViewport;
+  const fit = () => {
+    if (innerWidth >= 980) { sheet.el.style.bottom = ''; sheet.el.style.maxHeight = ''; return; }
+    const kb = Math.max(0, innerHeight - vv.height - vv.offsetTop);
+    sheet.el.style.bottom = kb > 80 ? kb + 'px' : ''; sheet.el.style.maxHeight = kb > 80 ? Math.max(220, vv.height - 70) + 'px' : '';
+  };
+  vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit);
+}
+sheet.el.addEventListener('focusin', (e) => { if (e.target.matches('input,textarea')) setTimeout(() => e.target.scrollIntoView({ block: 'center', behavior: 'smooth' }), 320); });
 sheet.el.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b && ACT[b.dataset.act]) { Sound.tap(); ACT[b.dataset.act](b); } });
 addEventListener('keydown', (e) => { if (e.key === 'Escape') { if ($('#imgModal').classList.contains('on')) return $('#imgModal').classList.remove('on'); if ($('#card').classList.contains('on')) return closeCard(); if (onClose && !sheet.el.classList.contains('hidden')) onClose(); } });
 
