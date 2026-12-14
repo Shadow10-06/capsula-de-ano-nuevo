@@ -7,6 +7,7 @@
 --  Seguridad:
 --  * Las tablas tienen RLS activado y NINGUNA política: con la llave
 --    pública (anon) nadie puede leerlas ni escribirlas directamente.
+--  * Antes de la fecha, el dueño solo puede ver QUIÉN le dejó cada caja (gift_senders), nunca el mensaje.
 --  * Todo pasa por funciones RPC "security definer" que deciden qué
 --    se entrega. Los mensajes solo salen con el código del dueño y
 --    solo después de la fecha de apertura, aunque alguien modifique
@@ -161,11 +162,22 @@ begin
                    from gifts g where g.tree_id = t.id), '[]'::json);
 end $$;
 
+-- Remitentes (sin mensajes): solo el dueño, para ver de quién es cada caja antes de la fecha.
+create or replace function public.gift_senders(p_id text, p_code text)
+returns json language plpgsql stable security definer set search_path = public as $$
+declare t trees;
+begin
+  select * into t from trees where id = lower(p_id) and code_hash = _h(_norm(p_code));
+  if not found then raise exception 'Código incorrecto'; end if;
+  return coalesce((select json_agg(json_build_object('id', g.id, 'from_name', g.from_name) order by g.created_at)
+                   from gifts g where g.tree_id = t.id), '[]'::json);
+end $$;
+
 -- Permisos: solo las funciones públicas se pueden llamar con la llave anon.
 revoke execute on function public._h(text), public._norm(text), public._rand(int, text), public._open_at(text, text) from public, anon, authenticated;
 revoke execute on function public.create_tree(text, text, jsonb, text), public.get_tree(text), public.login_with_code(text),
   public.update_style(text, text, jsonb), public.add_gift(text, jsonb, text, text), public.delete_gift(uuid, text),
-  public.open_gifts(text, text) from public;
+  public.open_gifts(text, text), public.gift_senders(text, text) from public;
 grant execute on function public.create_tree(text, text, jsonb, text) to anon, authenticated;
 grant execute on function public.get_tree(text)                          to anon, authenticated;
 grant execute on function public.login_with_code(text)                   to anon, authenticated;
@@ -173,3 +185,4 @@ grant execute on function public.update_style(text, text, jsonb)          to ano
 grant execute on function public.add_gift(text, jsonb, text, text)        to anon, authenticated;
 grant execute on function public.delete_gift(uuid, text)                  to anon, authenticated;
 grant execute on function public.open_gifts(text, text)                   to anon, authenticated;
+grant execute on function public.gift_senders(text, text)                 to anon, authenticated;

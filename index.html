@@ -48,7 +48,7 @@ window.BAJO_CONFIG = {
 <style>
 :root{--bg:#0e2a23;--bg2:#173c31;--ink:#f5efe3;--mute:rgba(245,239,227,.66);--line:rgba(245,239,227,.16);--accent:#e9c46a;--btn:#f3ead7;--btnInk:#0e2a23;--sheet:rgba(12,34,28,.78);--chip:rgba(255,255,255,.07);--chipOn:#f3ead7;--chipOnInk:#0e2a23;--serif:"DM Serif Display",Georgia,serif;--sans:Manrope,system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans)}
+html,body{touch-action:none;overscroll-behavior:none;margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans)}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -105,7 +105,12 @@ button{cursor:pointer;border:0;background:none}
 #sheet{position:fixed;z-index:30;left:50%;bottom:0;width:min(100%,460px);transform:translate(-50%,0);max-height:min(66vh,640px);display:flex;flex-direction:column;background:var(--sheet);backdrop-filter:blur(22px) saturate(1.2);-webkit-backdrop-filter:blur(22px) saturate(1.2);border:1px solid var(--line);border-bottom:0;border-radius:26px 26px 0 0;padding:8px 18px calc(env(safe-area-inset-bottom) + 16px);box-shadow:0 -20px 60px rgba(0,0,0,.25);transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .3s}
 #sheet.hidden{transform:translate(-50%,110%);opacity:0;pointer-events:none}
 @media (min-width:980px){#sheet{left:auto;right:28px;bottom:28px;transform:none;border-radius:26px;border-bottom:1px solid var(--line);max-height:calc(100vh - 120px);width:420px}#sheet.hidden{transform:translateX(120%)}}
-#grab{width:38px;height:5px;border-radius:5px;background:var(--line);margin:2px auto 10px;flex:none}
+#grab{flex:none;height:26px;margin:-8px -18px 2px;display:grid;place-items:center;cursor:grab;touch-action:none}
+#grab::before{content:"";width:42px;height:5px;border-radius:5px;background:var(--mute);opacity:.55}
+#sheet.peek #sheetBody{display:none}
+#sheet.peek #sheetFoot{padding-top:12px}
+#sheetHead{touch-action:none}
+#sheetBody,#paper,#imgModal{touch-action:pan-y}
 #sheetHead{display:flex;align-items:flex-start;gap:10px;flex:none}
 #sheetHead h2{font:400 27px/1.1 var(--serif);margin:0}
 #sheetHead p{margin:4px 0 0;color:var(--mute);font-size:13.5px}
@@ -163,7 +168,7 @@ textarea.field{min-height:120px;resize:none;line-height:1.45}
 .foot a{color:inherit}
 </style>
 <aside id="sheet" class="hidden" role="dialog" aria-modal="false" aria-labelledby="sheetTitle">
-  <div id="grab"></div>
+  <div id="grab" role="button" tabindex="0" aria-label="Mostrar u ocultar el panel"></div>
   <div id="sheetHead"><div><h2 id="sheetTitle"></h2><p id="sheetSub"></p></div>
     <button id="sheetClose" aria-label="Cerrar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div id="sheetBody"></div>
@@ -429,6 +434,7 @@ const LocalDB = {
     for (const t of Object.values(d.trees)) { const i = t.gifts.findIndex((g) => g.id === gid && g.tokenHash === h); if (i >= 0) { t.gifts.splice(i, 1); this.save(d); return true; } }
     return false;
   },
+  async senders(id, code) { const { t } = await this.own(id, code); return t.gifts.map((g) => ({ id: g.id, from_name: g.from })); },
   async openGifts(id, code) {
     const { t } = await this.own(id, code);
     if (now() < new Date(t.open_at).getTime()) throw new Error('not_yet');
@@ -451,7 +457,8 @@ const RemoteDB = {
   updateStyle: (id, code, style) => RemoteDB.rpc('update_style', { p_id: id, p_code: normCode(code), p_style: style }),
   addGift: (id, { box, from, message }) => RemoteDB.rpc('add_gift', { p_tree: id, p_box: box, p_from: from, p_message: message }),
   deleteGift: (gid, token) => RemoteDB.rpc('delete_gift', { p_gift: gid, p_token: token }),
-  openGifts: (id, code) => RemoteDB.rpc('open_gifts', { p_id: id, p_code: normCode(code) })
+  openGifts: (id, code) => RemoteDB.rpc('open_gifts', { p_id: id, p_code: normCode(code) }),
+  senders: (id, code) => RemoteDB.rpc('gift_senders', { p_id: id, p_code: normCode(code) })
 };
 const DEMO = !(CFG.supabaseUrl && CFG.supabaseAnonKey);
 const DB = DEMO ? LocalDB : RemoteDB;
@@ -1183,14 +1190,17 @@ function frame() {
 
 /* etiquetas “Tu regalo” sobre la escena */
 const _v = new THREE.Vector3();
+let tagSig = '';
 function updateTags() {
-  const box = $('#tags'); const mine = sentMine(); const wanted = [];
-  if (S.view === 'visitor' || S.view === 'thanks') giftObjs.forEach((o, id) => { if (mine[id]) wanted.push([id, o]); });
-  if (box.childElementCount !== wanted.length) box.innerHTML = wanted.map(() => `<div class="tag">Tu ${T.gift}</div>`).join('');
-  wanted.forEach(([id, o], i) => {
-    const el = box.children[i]; _v.set(0, o.userData.h * o.scale.y + 0.25, 0); o.localToWorld(_v); _v.project(camera);
-    const sx = ((_v.x + 1) / 2) * innerWidth; const hidden = _v.z > 1 || sx < 40 || sx > innerWidth - 40 || $('#card').classList.contains('on'); el.style.display = hidden ? 'none' : '';
-    el.style.left = ((_v.x + 1) / 2) * innerWidth + 'px'; el.style.top = ((1 - _v.y) / 2) * innerHeight + 'px';
+  const box = $('#tags'); const mine = sentMine(); const list = [];
+  if (S.view === 'visitor' || S.view === 'thanks') giftObjs.forEach((o, id) => { if (mine[id]) list.push([o, `Tu ${T.gift}`]); });
+  if (S.flash && performance.now() < S.flash.until && S.flash.o.parent) list.push([S.flash.o, S.flash.text]);
+  const sig = list.map((x) => x[1]).join('|');
+  if (sig !== tagSig) { tagSig = sig; box.replaceChildren(...list.map(([, txt]) => { const d = document.createElement('div'); d.className = 'tag'; d.textContent = txt; return d; })); }
+  list.forEach(([o], i) => {
+    const el = box.children[i]; if (!el) return; _v.set(0, o.userData.h * o.scale.y + 0.25, 0); o.localToWorld(_v); _v.project(camera);
+    const sx = ((_v.x + 1) / 2) * innerWidth; const hidden = _v.z > 1 || sx < 40 || sx > innerWidth - 40 || $('#card').classList.contains('on');
+    el.style.display = hidden ? 'none' : ''; el.style.left = sx + 'px'; el.style.top = ((1 - _v.y) / 2) * innerHeight + 'px';
   });
 }
 
@@ -1221,13 +1231,38 @@ setInterval(tickCount, 1000);
 
 const sheet = { el: $('#sheet'), t: $('#sheetTitle'), s: $('#sheetSub'), b: $('#sheetBody'), f: $('#sheetFoot'), x: $('#sheetClose') };
 let onClose = null;
-function openSheet({ title, sub = '', body = '', foot = '', close = null }) {
+function openSheet({ title, sub = '', body = '', foot = '', close = null, peek = false }) {
+  sheet.el.classList.toggle('peek', !!peek && innerWidth < 980);
   sheet.t.textContent = title; sheet.s.textContent = sub; sheet.b.innerHTML = body; sheet.f.innerHTML = foot; sheet.b.scrollTop = 0;
   onClose = close; sheet.x.hidden = !close; sheet.el.classList.remove('hidden');
   requestAnimationFrame(updateViewTarget); setTimeout(updateViewTarget, 480);
 }
 function closeSheet() { sheet.el.classList.add('hidden'); requestAnimationFrame(updateViewTarget); }
 sheet.x.onclick = () => onClose && onClose();
+// la barrita: deslizar abajo = panel compacto, arriba = panel completo, tocar = alternar
+function setPeek(on) { sheet.el.classList.toggle('peek', on); requestAnimationFrame(updateViewTarget); setTimeout(updateViewTarget, 350); }
+{
+  let drag = null;
+  [$('#grab'), $('#sheetHead')].forEach((el) => {
+    el.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; drag = { y: e.clientY, dy: 0 }; try { el.setPointerCapture(e.pointerId); } catch {} sheet.el.style.transition = 'none'; });
+    el.addEventListener('pointermove', (e) => {
+      if (!drag) return; drag.dy = e.clientY - drag.y;
+      const peek = sheet.el.classList.contains('peek'); const d = peek ? Math.max(-60, Math.min(20, drag.dy * 0.5)) : Math.max(-20, drag.dy);
+      sheet.el.style.translate = `0 ${d}px`;
+    });
+    const end = () => {
+      if (!drag) return; const dy = drag.dy; drag = null; sheet.el.style.transition = ''; sheet.el.style.translate = '';
+      const peek = sheet.el.classList.contains('peek');
+      if (Math.abs(dy) < 6) { if (peek || el.id === 'grab') setPeek(!peek); return; }
+      if (dy > 40) setPeek(true); else if (dy < -30) setPeek(false);
+    };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  });
+  $('#grab').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPeek(!sheet.el.classList.contains('peek')); } });
+  // iPhone ignora el bloqueo de zoom del viewport: lo evitamos aquí
+  ['gesturestart', 'gesturechange'].forEach((ev) => document.addEventListener(ev, (e) => e.preventDefault(), { passive: false }));
+  let lastTouch = 0; document.addEventListener('touchend', (e) => { const n = Date.now(); if (n - lastTouch < 320 && !e.target.closest('input,textarea')) e.preventDefault(); lastTouch = n; }, { passive: false });
+}
 // teclado del teléfono: la hoja sube por encima del teclado y el campo queda a la vista
 if (window.visualViewport) {
   const vv = window.visualViewport;
@@ -1315,19 +1350,22 @@ function showOwner() {
      <div class="chips wide"><button class="chip" data-act="asVisitor">Verlo como invitado<small>deja un ${esc(T.gift)} tú mismo</small></button>
      <button class="chip" data-act="seed">Llenar con ejemplos<small>6 ${esc(T.gifts)} de prueba</small></button>
      <button class="chip" data-act="simulate">${demoShift ? 'Volver a hoy' : 'Simular ' + esc(T.openWord.replace(/^(el|a las) /, ''))}<small>${demoShift ? 'quitar fecha simulada' : 'para probar la apertura'}</small></button></div>` : '';
+  const subLine = `${n} ${n === 1 ? T.gift : T.gifts} ${T.place} · ${open ? T.celebrate : 'se abren ' + T.openWord}`;
+  const primary = open && n ? `<button class="btn" data-act="startOpen">${I.gift} Abrir mis ${esc(T.gifts)}</button>` : `<button class="btn" data-act="share">${I.share} Compartir mi ${esc(T.thing)}</button>`;
   openSheet({
-    title: T.titleOf(t.name), sub: `Creado el ${fmtDate(t.created_at)}`,
-    body: `<div class="stat"><div><b>${n}</b><span>${n === 1 ? T.gift : T.gifts} ${esc(T.place)}</span></div><div><b>${open ? opened + '/' + n : '—'}</b><span>${open ? 'abiertos' : 'se abren ' + esc(T.openWord)}</span></div></div>
-      <p class="mute">${open ? (n ? `Ya es el día. Toca cada ${esc(T.gift)} para abrirlo.` : `Llegó el día, pero aún no hay ${esc(T.gifts)}.`) : `Manda tu link a tus amigos. Nadie puede leer los mensajes antes de tiempo, ni tú.`}</p>
-      ${open && n ? `<button class="btn" style="width:100%;margin-top:8px" data-act="startOpen">${I.gift} Abrir mis ${esc(T.gifts)}</button>` : ''}
+    title: T.titleOf(t.name), sub: subLine, peek: S.ownerPeek !== false,
+    body: `<p class="mute" style="margin:0 0 10px">Creado el ${esc(fmtDate(t.created_at))}</p><div class="stat"><div><b>${n}</b><span>${n === 1 ? T.gift : T.gifts} ${esc(T.place)}</span></div><div><b>${open ? opened + '/' + n : '—'}</b><span>${open ? 'abiertos' : 'se abren ' + esc(T.openWord)}</span></div></div>
+      <p class="mute">${open ? (n ? `Ya es el día. Toca cada ${esc(T.gift)} para abrirlo.` : `Llegó el día, pero aún no hay ${esc(T.gifts)}.`) : `Manda tu link a tus amigos. Toca una caja para ver quién te la dejó; los mensajes nadie los puede leer antes de tiempo, ni tú.`}</p>
       <div class="chips wide" style="margin-top:12px">
         <button class="chip" data-act="share">${I.share} Compartir<small>link e imagen para historia</small></button>
         <button class="chip" data-act="edit">${I.star} Estilo<small>colores y adornos</small></button>
         <button class="chip" data-act="myCode">${I.copy} Mi código<small>de acceso</small></button>
         <button class="chip" data-act="preview">${I.spark} Vista previa<small>cómo se abrirán</small></button>
-      </div>${demoTools}`,
-    foot: `<div class="links"><button class="link" data-act="donate">♥ Apoya este proyecto</button></div>`, close: goLanding
+      </div>${demoTools}
+      <div class="links"><button class="link" data-act="donate">♥ Apoya este proyecto</button></div>`,
+    foot: `${primary}<div class="links" style="flex-direction:row;justify-content:center;gap:18px"><button class="link" data-act="myCode">Mi código de acceso</button><button class="link" data-act="more">Más opciones</button></div>`, close: goLanding
   });
+  S.ownerPeek = true;
   flyHome();
 }
 
@@ -1348,8 +1386,8 @@ function showShare() {
 function showVisitor() {
   S.view = 'visitor'; hero(false); clearPreview(); const t = S.tree; const n = t.gifts.length; const mine = Object.keys(sentMine());
   openSheet({
-    title: T.titleOf(t.name), sub: `Creado el ${fmtDate(t.created_at)}`,
-    body: `<div class="stat"><div><b>${n}</b><span>${n === 1 ? T.gift : T.gifts} ${esc(T.place)}</span></div></div>
+    title: T.titleOf(t.name), sub: `${n} ${n === 1 ? T.gift : T.gifts} ${T.place} · se abren ${T.openWord}`, peek: true,
+    body: `<p class="mute" style="margin:0 0 10px">Creado el ${esc(fmtDate(t.created_at))}</p><div class="stat"><div><b>${n}</b><span>${n === 1 ? T.gift : T.gifts} ${esc(T.place)}</span></div></div>
       <p class="mute">${n ? `Deja el tuyo: solo ${esc(t.name)} lo leerá, ${esc(T.openWord)}.` : `Todavía no hay ${esc(T.gifts)}. Sé quien deje el primero.`}</p>`,
     foot: `<button class="btn" data-act="startGift">${I.gift} ${esc(T.leaveOne)}</button><div class="links" style="flex-direction:row;justify-content:center;gap:16px">${mine.length ? `<button class="link" data-act="delMine">Borrar mi ${esc(T.gift)}</button>` : ''}<button class="link" data-act="newOwn">Crea el tuyo</button></div>`,
     close: null
@@ -1575,7 +1613,8 @@ const ACT = {
     const r = await DB.login(code); if (!r || !r.id) return toast('Ese código no existe');
     const mine = mineAll(); mine[r.id] = normCode(code); store.set(mineKey, mine); await loadTree(r.id);
   }),
-  copyCode: () => copy(fmtCode(S.code), 'Código copiado'), codeImg: codeImage, codeDone: showOwner,
+  more: () => setPeek(false),
+  copyCode: () => copy(fmtCode(S.code), 'Código copiado'), codeImg: codeImage, codeDone: () => { S.ownerPeek = false; showOwner(); },
   share: showShare, edit: () => { S.style = { ...T.defaults, ...S.tree.style }; showCreate(true); }, myCode: () => showCode(false),
   copyLink: () => copy(shareUrl(S.tree.id), 'Link copiado'),
   nativeShare: async () => { const url = shareUrl(S.tree.id); try { await navigator.share({ title: T.titleOf(S.tree.name), text: `Déjame un ${T.gift} ${T.place} ✨`, url }); } catch { copy(url, 'Link copiado'); } },
@@ -1591,7 +1630,7 @@ const ACT = {
   seed: (btn) => busy(btn, async () => {
     const names = ['Carol', 'Juan', 'Fer', 'Abuela Lupe', 'Dani', 'Mau']; const msgs = ['Te quiero mucho, que este año sea increíble.', 'Gracias por estar siempre. Nos vemos pronto 🤍', 'Ya quiero ver tu cara cuando lo abras jaja', 'Eres la mejor persona que conozco.', 'Para que nunca te falte nada. Te abrazo.', 'Brindo por más aventuras juntos.'];
     for (let i = 0; i < 6; i++) { const r = rng('seed' + i + Date.now()); await DB.addGift(S.tree.id, { box: { shape: SHAPES[Math.floor(r() * 4)].id, material: MATS[Math.floor(r() * MATS.length)].id, color: BOX_COLORS[Math.floor(r() * 12)].id, ribbon: RIBBONS[Math.floor(r() * 8)].id, pattern: PATTERNS[Math.floor(r() * 4)].id }, from: names[i], message: msgs[i] }); }
-    S.tree = await DB.getTree(S.tree.id); syncGifts(S.tree.gifts); S.tree.gifts.slice(-6).forEach((g, i) => setTimeout(() => dropIn(giftObjs.get(g.id)), i * 180)); showOwner();
+    S.tree = await DB.getTree(S.tree.id); syncGifts(S.tree.gifts); S.tree.gifts.slice(-6).forEach((g, i) => setTimeout(() => dropIn(giftObjs.get(g.id)), i * 180)); loadSenders(); showOwner();
   }),
   simulate: () => { demoShift = demoShift ? 0 : openAt() - Date.now() + 5000; store.set(`bajo:${THEME_ID}:shift`, demoShift); toast(demoShift ? `Fecha simulada: ya es ${T.openWord.replace(/^(el|a las) /, '')}` : 'Volviste a la fecha real'); if (demoShift && THEME_ID === 'anonuevo') { amb.fwPalette = amb.fwPalette || ['#ffd27a']; } tickCount(); showOwner(); },
   startGift: () => { S.box = null; showGiftBuilder(); },
@@ -1620,6 +1659,10 @@ const ACT = {
   newOwn: () => { S.tree = null; S.code = null; S.style = { ...T.defaults }; S.draftName = ''; setHash(''); hero(false); buildCenter(S.style); syncGifts([]); showCreate(false); }
 };
 
+async function loadSenders() {
+  try { const list = await DB.senders(S.tree.id, S.code); S.senders = new Map((list || []).map((g) => [g.id, g.from_name])); } catch { S.senders = null; }
+}
+
 /* ---------- routing ---------- */
 function getRouteId() {
   const q = new URLSearchParams(location.search).get('t'); if (q) return q.toLowerCase();
@@ -1637,7 +1680,7 @@ async function loadTree(id) {
     if (!t) { toast(`No encontramos este ${T.thing}.${DEMO ? ' En modo demo solo existen los creados en este navegador.' : ''}`); return goLanding(); }
     S.tree = t; S.style = { ...T.defaults, ...t.style }; S.code = mineAll()[id] || null; setHash(id);
     hero(false); buildCenter(S.style); syncGifts(t.gifts);
-    if (S.code) showOwner(); else showVisitor();
+    if (S.code) { showOwner(); loadSenders(); } else showVisitor();
   } catch (e) { toast(e.message || 'Error de conexión'); goLanding(); }
 }
 
@@ -1652,7 +1695,11 @@ canvas.addEventListener('pointerup', (e) => {
   let o = hit.object; while (o.parent && o.parent !== giftsGroup) o = o.parent;
   if (S.openMode && !o.userData.isOpen) openGift(o);
   else if (S.openMode && o.userData.isOpen) showCard(o, false);
-  else if (S.view === 'owner') toast(isOpenTime() ? `Toca “Abrir mis ${T.gifts}” primero` : `Este ${T.gift} se abre ${T.openWord}. ${countdown()}.`);
+  else if (S.view === 'owner') {
+    const who = S.senders?.get(o.userData.id);
+    if (isOpenTime()) toast(`Toca “Abrir mis ${T.gifts}” primero`);
+    else { toast(who ? `El ${T.gift} de ${who} se abre ${T.openWord}. ${countdown()}.` : `Este ${T.gift} se abre ${T.openWord}. ${countdown()}.`); if (who) S.flash = { o, text: `De ${who}`, until: performance.now() + 3500 }; }
+  }
   else if (sentMine()[o.userData.id]) toast(`Este es tu ${T.gift}`);
   else if (S.view === 'visitor' || S.view === 'thanks') toast(`Un ${T.gift} para ${S.tree.name}. Se abre ${T.openWord}.`);
 });
